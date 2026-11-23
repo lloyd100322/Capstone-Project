@@ -359,6 +359,15 @@ fun LoginScreen(
                             }
                         )
 
+                        Text(
+                            text = "May imbitasyon ka bilang Superadmin? I-activate dito.",
+                            color = EnerjeepBlue,
+                            fontSize = 14.sp,
+                            modifier = Modifier.clickable(role = Role.Button, enabled = !isBusy) {
+                                appNavigator.navigateTo(Screen.ActivateSuperadminInvite)
+                            }.padding(vertical = 8.dp)
+                        )
+
                     } else {
 
                         // OTP VERIFICATION

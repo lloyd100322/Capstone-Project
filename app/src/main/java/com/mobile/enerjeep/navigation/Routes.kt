@@ -18,4 +18,7 @@ sealed interface Screen {
 
     @Serializable
     data object ResetPassword : Screen
+
+    @Serializable
+    data object ActivateSuperadminInvite : Screen
 }

@@ -527,7 +527,10 @@ fun EmergencyDialog(
     onDismiss: () -> Unit,
     emergencyContactName: String? = null,
     emergencyContactNumber: String? = null,
-    adminContacts: List<Pair<String, String>> = emptyList()
+    adminContacts: List<Pair<String, String>> = emptyList(),
+    onSendSos: ((String) -> Unit)? = null,
+    sosSending: Boolean = false,
+    sosMessage: String? = null
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -575,6 +578,41 @@ fun EmergencyDialog(
                     fontSize = 14.sp,
                     color = TextSecondary
                 )
+
+                if (onSendSos != null) {
+                    Text(
+                        "Send a one-time location alert to cooperative responders and active drivers on your route.",
+                        fontSize = 13.sp,
+                        color = TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    var manualLocation by remember { mutableStateOf("") }
+                    OutlinedTextField(
+                        value = manualLocation,
+                        onValueChange = { manualLocation = it.take(200) },
+                        label = { Text("Landmark or location (fallback)") },
+                        placeholder = { Text("Road, barangay, nearby landmark") },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !sosSending,
+                        singleLine = true
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Button(
+                        onClick = { onSendSos(manualLocation) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        enabled = !sosSending,
+                        colors = ButtonDefaults.buttonColors(containerColor = ErrorRed),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        if (sosSending) CircularProgressIndicator()
+                        else Text("Send SOS and location", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                    sosMessage?.let {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(it, fontSize = 13.sp, color = if (it.startsWith("SOS sent")) Color(0xFF166534) else ErrorRed)
+                    }
+                    Spacer(modifier = Modifier.height(20.dp))
+                }
 
                 Spacer(modifier = Modifier.height(24.dp))
 

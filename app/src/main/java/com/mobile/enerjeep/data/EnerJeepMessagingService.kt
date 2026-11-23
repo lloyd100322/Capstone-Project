@@ -37,15 +37,22 @@ class EnerJeepMessagingService : FirebaseMessagingService() {
          * Hindi ito nagpo-post ng dispatch push sa foreground dahil may
          * sarili nang in-app dispatch alert ang Home screen.
          */
-        if (message.data["type"] != "incident") return
+        val type = message.data["type"]
+        if (type != "incident" && type != "emergency") return
 
-        val title = message.notification?.title
-            ?: "Bagong Insidente sa Kooperatiba"
-        val body = message.notification?.body
-            ?: "May bagong insidenteng ipinadala sa mga driver."
+        val title = message.notification?.title ?: if (type == "emergency") {
+            "Driver SOS"
+        } else {
+            "Bagong Insidente sa Kooperatiba"
+        }
+        val body = message.notification?.body ?: if (type == "emergency") {
+            "A driver requested emergency help. Open EnerJeep for location details."
+        } else {
+            "May bagong insidenteng ipinadala sa mga driver."
+        }
         val notificationId =
-            message.data["incidentId"]?.hashCode()
-                ?: 1002
+            (message.data["alertId"] ?: message.data["incidentId"])?.hashCode()
+                ?: if (type == "emergency") 1003 else 1002
 
         DispatchNotifier.postIncident(
             context = this,

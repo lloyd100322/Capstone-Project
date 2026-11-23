@@ -13,6 +13,7 @@ import com.mobile.enerjeep.ui.home.CreateAccountScreen
 import com.mobile.enerjeep.ui.home.HomeScreen
 import com.mobile.enerjeep.ui.login.LoginScreen
 import com.mobile.enerjeep.ui.login.ResetPasswordScreen
+import com.mobile.enerjeep.ui.login.SuperadminInviteActivationScreen
 
 @Composable
 fun NavGraph(
@@ -81,6 +82,13 @@ fun NavGraph(
         composable<Screen.ResetPassword> {
             ResetPasswordScreen(
                 appNavigator = appNavigator
+            )
+        }
+
+        composable<Screen.ActivateSuperadminInvite> {
+            SuperadminInviteActivationScreen(
+                activity = activity,
+                onComplete = { appNavigator.navigateBack() }
             )
         }
     }

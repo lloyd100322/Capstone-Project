@@ -141,6 +141,11 @@ fun AccountManagementScreen(
                         text = "Emergency",
                         selected = superadminView == 1
                     ) { superadminView = 1 }
+                    SuperadminTabButton(
+                        modifier = Modifier.weight(1f),
+                        text = "Invite Superadmin",
+                        selected = superadminView == 2
+                    ) { superadminView = 2 }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
             }
@@ -157,6 +162,19 @@ fun AccountManagementScreen(
                         Text("Bumalik sa Mga Account", fontSize = 12.sp)
                     }
                     EmergencyListView(superadminViewModel)
+                }
+
+                isSuperadmin && superadminView == 2 -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { superadminView = 0 }) {
+                            Icon(
+                                Icons.Default.ArrowBack,
+                                contentDescription = "Bumalik"
+                            )
+                        }
+                        Text("Bumalik sa Mga Account", fontSize = 12.sp)
+                    }
+                    SuperadminInviteForm()
                 }
 
                 else -> {

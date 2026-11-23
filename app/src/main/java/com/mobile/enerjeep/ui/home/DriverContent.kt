@@ -1,5 +1,11 @@
 package com.mobile.enerjeep.ui.home
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+
 import com.mobile.enerjeep.ui.theme.responsivePageHorizontalPadding
 import com.mobile.enerjeep.ui.theme.responsivePageTitleSize
 import androidx.compose.foundation.Image
@@ -29,8 +35,10 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.mobile.enerjeep.R
 import com.mobile.enerjeep.data.DispatchNotifier
+import com.mobile.enerjeep.data.OneShotLocationProvider
 import com.mobile.enerjeep.navigation.AppNavigator
 import com.mobile.enerjeep.ui.components.*
+import kotlinx.coroutines.launch
 import com.mobile.enerjeep.ui.theme.*
 import com.mobile.enerjeep.ui.theme.TextSecondary
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,7 +63,8 @@ fun DriverContent(
     emergencyContactName: String? = null,
     emergencyContactNumber: String? = null,
     adminContacts: List<Pair<String, String>> = emptyList(),
-    viewModel: DriverViewModel = hiltViewModel()
+    viewModel: DriverViewModel = hiltViewModel(),
+    sosViewModel: EmergencySosViewModel = hiltViewModel()
 ) {
     var selectedTab by remember { mutableStateOf(DriverTab.Home) }
     var showIncidentForm by remember { mutableStateOf(false) }
@@ -68,6 +77,51 @@ fun DriverContent(
     val dispatchAlert by viewModel.dispatchAlert.collectAsStateWithLifecycle()
     val isEndingTravel by viewModel.isEndingTravel.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val sosSending by sosViewModel.sending.collectAsStateWithLifecycle()
+    val sosMessage by sosViewModel.message.collectAsStateWithLifecycle()
+    var pendingSosManualLocation by remember { mutableStateOf("") }
+    val sosScope = rememberCoroutineScope()
+
+    fun captureAndSendSos(manualLocation: String) {
+        sosScope.launch {
+            val location = try {
+                OneShotLocationProvider.currentLocation(context)
+            } catch (_: SecurityException) {
+                null
+            } catch (_: Exception) {
+                null
+            }
+            sosViewModel.send(location, manualLocation)
+        }
+    }
+
+    val sosLocationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        if (permissions.values.any { it }) {
+            captureAndSendSos(pendingSosManualLocation)
+        } else {
+            sosViewModel.send(null, pendingSosManualLocation)
+        }
+    }
+
+    fun requestAndSendSos(manualLocation: String) {
+        val hasLocationPermission = listOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ).any { permission ->
+            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+        }
+        if (hasLocationPermission) {
+            captureAndSendSos(manualLocation)
+        } else {
+            pendingSosManualLocation = manualLocation
+            sosLocationPermissionLauncher.launch(arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ))
+        }
+    }
 
     /*
      * Sound kapag may BAGONG dispatch alert - notification tone ng
@@ -265,7 +319,10 @@ fun DriverContent(
                     },
                     emergencyContactName = emergencyContactName,
                     emergencyContactNumber = emergencyContactNumber,
-                    adminContacts = adminContacts
+                    adminContacts = adminContacts,
+                    onSendSos = ::requestAndSendSos,
+                    sosSending = sosSending,
+                    sosMessage = sosMessage
                 )
             }
 

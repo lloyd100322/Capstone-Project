@@ -17,6 +17,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,7 +52,10 @@ data class AppNotification(
     val title: String,
     val body: String,
     val read: Boolean,
-    val createdAt: Date?
+    val createdAt: Date?,
+    val locationType: String? = null,
+    val locationDescription: String? = null,
+    val mapsUrl: String? = null
 )
 
 data class NotificationCenterState(
@@ -122,7 +129,10 @@ class NotificationCenterViewModel @Inject constructor(
                         title = document.getString("title") ?: "Bagong Abiso",
                         body = document.getString("body").orEmpty(),
                         read = document.getBoolean("read") == true,
-                        createdAt = document.getTimestamp("createdAt")?.toDate()
+                        createdAt = document.getTimestamp("createdAt")?.toDate(),
+                        locationType = document.getString("locationType"),
+                        locationDescription = document.getString("locationDescription"),
+                        mapsUrl = document.getString("mapsUrl")
                     )
                 }
                 _uiState.value = _uiState.value.copy(
@@ -222,6 +232,7 @@ fun NotificationCenterBell(
     viewModel: NotificationCenterViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var showSheet by remember { mutableStateOf(false) }
 
     // Bell only: the existing dashboard header supplies the app title.
@@ -382,6 +393,25 @@ fun NotificationCenterBell(
                                             maxLines = 4,
                                             overflow = TextOverflow.Ellipsis
                                         )
+                                    }
+                                    if (item.type == "emergency") {
+                                        item.locationDescription?.takeIf { it.isNotBlank() }?.let { description ->
+                                            Spacer(Modifier.height(6.dp))
+                                            Text("Location: $description", fontSize = 12.sp, color = TextSecondary)
+                                        }
+                                        item.mapsUrl?.takeIf { item.locationType == "gps" && it.startsWith("https://maps.google.com/?q=") }?.let { mapsUrl ->
+                                            TextButton(
+                                                onClick = {
+                                                    try {
+                                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(mapsUrl)))
+                                                    } catch (_: ActivityNotFoundException) {
+                                                        ToastFeedback.show("No map app is available on this device.")
+                                                    } catch (_: Exception) {
+                                                        ToastFeedback.show("Could not open the driver's location.")
+                                                    }
+                                                }
+                                            ) { Text("Open driver location") }
+                                        }
                                     }
                                     item.createdAt?.let { createdAt ->
                                         Spacer(Modifier.height(7.dp))

@@ -2024,3 +2024,16 @@ exports.resetOwnPassword = onCall(
     return { success: true };
   }
 );
+
+Object.assign(
+  exports,
+  require("./superadminEmergency")({
+    db,
+    FieldValue,
+    HttpsError,
+    onCall,
+    getVerifiedUserContext,
+    sendUserNotificationPush,
+    isQueueActive,
+  })
+);

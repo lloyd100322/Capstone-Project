@@ -26,6 +26,8 @@ object FirestoreCollections {
 
     /** Superadmin-managed "available admin" emergency list. */
     const val EMERGENCY_CONTACTS = "emergencyContacts"
+    const val SUPERADMIN_INVITATIONS = "superadminInvitations"
+    const val EMERGENCY_ALERTS = "emergencyAlerts"
 }
 
 object FirestoreIds {

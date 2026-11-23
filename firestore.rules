@@ -397,9 +397,33 @@ service cloud.firestore {
     // Only the SUPERADMIN manages this list (add/edit/remove). Every
     // member can read it - the drivers use it to call for help.
     // ------------------------------------------------------------------
+    // Superadmin invites and SOS records are written only by trusted Functions.
+    match /superadminInvitations/{invitationId} {
+      allow read, write: if false;
+    }
+
+    match /superadminInviteOtpRequests/{requestId} {
+      allow read, write: if false;
+    }
+
     match /emergencyContacts/{contactId} {
       allow read: if isMember();
       allow create, update, delete: if isSuperadmin();
+    }
+
+    function signedInUserId() {
+      return get(/databases/$(database)/documents/users/$(authPhone())).data.userId;
+    }
+
+    // SOS location is visible only to cooperative admins, the reporting driver,
+    // and drivers explicitly selected by the server from the active route queue.
+    match /emergencyAlerts/{alertId} {
+      allow read: if isAdmin()
+        || (isMember()
+          && (resource.data.reportedBy == signedInUserId()
+            || (resource.data.visibleToUserIds is list
+              && signedInUserId() in resource.data.visibleToUserIds)));
+      allow create, update, delete: if false;
     }
 
     // ------------------------------------------------------------------
