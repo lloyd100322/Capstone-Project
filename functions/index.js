@@ -472,6 +472,9 @@ async function sendUserNotificationPush(userDocument, title, body, data, channel
         notification: {
           channel_id: channelId,
           sound: "default",
+          ...(typeof data.alertId === "string"
+            ? { tag: "enerjeep_sos_" + data.alertId }
+            : {}),
         },
       },
     });

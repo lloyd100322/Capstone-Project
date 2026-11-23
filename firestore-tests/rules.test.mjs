@@ -540,6 +540,84 @@ test("drivers can read only incidents explicitly shared with drivers", async () 
   await assertSucceeds(getDoc(doc(adminDb, "incidents/draft-1")));
 });
 
+// -------------------------------------------------------------- emergency SOS
+
+test("SOS alerts are limited to the reporter and authorized cooperative roles", async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, "users/+639171000005"), {
+      role: "driver",
+      status: "active",
+      userId: "user-other-route-driver",
+    });
+    await setDoc(doc(db, "secureSessions/u-recipient"), {
+      phoneNumber: "+639171000005",
+      authTime: 1700000000,
+      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    });
+    await setDoc(doc(db, "users/+639171000006"), {
+      role: "driver",
+      status: "active",
+      userId: "user-unrelated-driver",
+    });
+    await setDoc(doc(db, "secureSessions/u-unrelated"), {
+      phoneNumber: "+639171000006",
+      authTime: 1700000000,
+      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    });
+    await setDoc(doc(db, "emergencyAlerts/sos-rule-test"), {
+      reportedBy: driverId,
+      visibleToUserIds: [driverId, "user-other-route-driver"],
+      locationType: "gps",
+      latitude: 14.6,
+      longitude: 121.0,
+    });
+    await setDoc(doc(db, "superadminInvitations/invite-rule-test"), {
+      phoneNumber: "+639171000005",
+      role: "superadmin",
+      status: "pending",
+    });
+    await setDoc(doc(db, "superadminInviteOtpRequests/otp-rule-test"), {
+      lastRequestedAt: new Date(),
+    });
+  });
+
+  const driverDb = dbAs(DRIVER_PHONE, "u-driver");
+  const recipientDb = dbAs("+639171000005", "u-recipient");
+  const unrelatedDb = dbAs("+639171000006", "u-unrelated");
+  const adminDb = dbAs(ADMIN_PHONE, "u-admin");
+  const superDb = dbAs(SUPER_PHONE, "u-super");
+
+  await assertSucceeds(getDoc(doc(driverDb, "emergencyAlerts/sos-rule-test")));
+  await assertSucceeds(getDoc(doc(recipientDb, "emergencyAlerts/sos-rule-test")));
+  await assertFails(getDoc(doc(unrelatedDb, "emergencyAlerts/sos-rule-test")));
+  await assertSucceeds(getDoc(doc(adminDb, "emergencyAlerts/sos-rule-test")));
+  await assertSucceeds(getDoc(doc(superDb, "emergencyAlerts/sos-rule-test")));
+
+  await assertFails(
+    setDoc(doc(driverDb, "emergencyAlerts/client-created"), {
+      reportedBy: driverId,
+      visibleToUserIds: [driverId],
+    })
+  );
+  await assertFails(
+    updateDoc(doc(driverDb, "emergencyAlerts/sos-rule-test"), {
+      status: "resolved",
+    })
+  );
+
+  await assertFails(getDoc(doc(driverDb, "superadminInvitations/invite-rule-test")));
+  await assertFails(getDoc(doc(superDb, "superadminInvitations/invite-rule-test")));
+  await assertFails(
+    getDoc(doc(driverDb, "superadminInviteOtpRequests/otp-rule-test"))
+  );
+  await assertFails(
+    setDoc(doc(superDb, "superadminInvitations/client-created"), {
+      status: "pending",
+    })
+  );
+});
+
 // ------------------------------------------------------- notification privacy
 
 test("each active role can read only its own notification center", async () => {

@@ -257,25 +257,50 @@ module.exports = ({ db, FieldValue, HttpsError, onCall, getVerifiedUserContext,
           locationExpiresAt: new Date(Date.now() + LOCATION_TTL_MS),
           createdAt: FieldValue.serverTimestamp(),
         });
-        recipients.forEach((user) => tx.create(
-          user.ref.collection("notifications").doc("emergency_" + alertId),
-          {
-            type: "emergency", title: "Driver SOS", body, entityId: alertId,
-            driverId, driverName: name, plateNumber: plate, route,
-            locationType: hasGps ? "gps" : "manual", locationDescription,
-            ...(hasGps ? { latitude: lat, longitude: lon, accuracyMeters: accuracy, mapsUrl } : {}),
-            read: false, createdAt: FieldValue.serverTimestamp(),
-          }
-        ));
         writeAudit(tx, db, FieldValue, caller, "Driver SOS Sent",
           "Emergency alert " + alertId, requestId);
         return true;
       });
-      if (created) {
-        await Promise.all(recipients.map((user) => sendUserNotificationPush(
-          user, "Driver SOS", body, { type: "emergency", alertId }, "enerjeep_incident"
-        )));
+
+      // Keep the alert and authoritative audit record atomic, while writing
+      // recipient notifications in bounded batches. A retry uses stable IDs
+      // and create-only writes, so it cannot reset a responder's read state.
+      const notificationWrites = recipients.map((user) => ({
+        user,
+        ref: user.ref.collection("notifications").doc("emergency_" + alertId),
+        data: {
+          type: "emergency", title: "Driver SOS", body, entityId: alertId,
+          driverId, driverName: name, plateNumber: plate, route,
+          locationType: hasGps ? "gps" : "manual", locationDescription,
+          ...(hasGps ? { latitude: lat, longitude: lon, accuracyMeters: accuracy, mapsUrl } : {}),
+          read: false, createdAt: FieldValue.serverTimestamp(),
+        },
+      }));
+      for (let index = 0; index < notificationWrites.length; index += 450) {
+        const chunk = notificationWrites.slice(index, index + 450);
+        const snapshots = await db.getAll(...chunk.map((write) => write.ref));
+        const missing = chunk.filter((write, offset) => !snapshots[offset].exists);
+        if (missing.length > 0) {
+          const batch = db.batch();
+          missing.forEach((write) => batch.create(write.ref, write.data));
+          try {
+            await batch.commit();
+          } catch (error) {
+            // Concurrent duplicate requests can race between the existence
+            // reads and create batch. Accept only if the competing request
+            // created every same deterministic notification.
+            const afterRace = await db.getAll(...missing.map((write) => write.ref));
+            if (afterRace.some((snapshot) => !snapshot.exists)) throw error;
+          }
+        }
       }
+
+      // Keep precise coordinates in the authenticated in-app notification.
+      // Push previews can be visible on a lock screen, so they disclose no GPS.
+      const pushBody = "A driver requested emergency help. Open EnerJeep to view the shared location.";
+      await Promise.all(recipients.map((user) => sendUserNotificationPush(
+        user, "Driver SOS", pushBody, { type: "emergency", alertId }, "enerjeep_incident"
+      )));
       return { success: true, alertId, duplicate: !created };
     }
   );

@@ -47,19 +47,25 @@ object OneShotLocationProvider {
                 } else {
                     val listener = object : LocationListener {
                         override fun onLocationChanged(location: Location) {
-                            if (continuation.isActive) continuation.resume(location)
+                            if (continuation.isActive) {
+                                runCatching { manager.removeUpdates(this) }
+                                continuation.resume(location)
+                            }
                         }
                         @Deprecated("Deprecated in Android")
                         override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
                         override fun onProviderEnabled(provider: String) = Unit
                         override fun onProviderDisabled(provider: String) {
-                            if (continuation.isActive) continuation.resume(null)
+                            if (continuation.isActive) {
+                                runCatching { manager.removeUpdates(this) }
+                                continuation.resume(null)
+                            }
                         }
                     }
                     continuation.invokeOnCancellation {
                         runCatching { manager.removeUpdates(listener) }
                     }
-                    manager.requestSingleUpdate(provider, listener, Looper.getMainLooper())
+                    manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
                 }
             }
         }

@@ -3,11 +3,11 @@ name: Android CI
 on:
   push:
     branches:
-      - feature/frontend-ux-and-dashboard-fixes
+      - 'feature/**'
   pull_request:
     branches:
       - main
-      - feature/frontend-ux-and-dashboard-fixes
+      - 'feature/**'
 
 permissions:
   contents: read
@@ -82,6 +82,7 @@ jobs:
       - name: Check Cloud Functions and operational dataset syntax
         run: |
           node --check functions/index.js
+          node --check functions/superadminEmergency.js
           node --check seed/setup.js
 
       - name: Install Firestore rules test dependencies
